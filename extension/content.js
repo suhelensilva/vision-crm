@@ -292,9 +292,18 @@ function ensureRoot() {
     for (const n of root.querySelectorAll(".rp-over")) if (n !== g) n.classList.remove("rp-over")
     if (g && !g.classList.contains("rp-over")) g.classList.add("rp-over")
   }
+  const clearCardMarks = () => root.querySelectorAll(".rp-card-before, .rp-card-after").forEach((n) => n.classList.remove("rp-card-before", "rp-card-after"))
+  // a mensagem embaixo do mouse (e se o arrastado vai antes ou depois dela)
+  const cardAt = (e) => {
+    const card = e.target.closest && e.target.closest("[data-rp-drag]")
+    if (!card || card.getAttribute("data-rp-drag") === dragId) return null
+    const r = card.getBoundingClientRect()
+    return { card, id: card.getAttribute("data-rp-drag"), before: e.clientY < r.top + r.height / 2 }
+  }
   const endDrag = () => {
     dragId = null
     dragActive = false
+    clearCardMarks()
     setOver(null)
     root.querySelectorAll(".rp-dragging").forEach((n) => n.classList.remove("rp-dragging"))
     if (renderLater) { renderLater = false; render() }
@@ -365,10 +374,13 @@ function ensureRoot() {
       if (!dragId) return
       e.stopPropagation() // o WhatsApp não precisa saber do arraste (senão ele mostra a área de "soltar arquivo")
       const g = groupAt(e)
+      clearCardMarks()
       if (!g) return setOver(null)
       e.preventDefault()
       try { e.dataTransfer.dropEffect = "move" } catch {}
       setOver(g)
+      const at = cardAt(e)
+      if (at) at.card.classList.add(at.before ? "rp-card-before" : "rp-card-after")
     })
   }
   root.addEventListener("dragleave", (e) => { if (dragId) e.stopPropagation() })
@@ -377,27 +389,22 @@ function ensureRoot() {
     e.stopPropagation()
     const g = groupAt(e)
     const id = dragId
+    const at = cardAt(e)
     if (!g) return endDrag()
     e.preventDefault()
     endDrag()
     const cat = g.getAttribute("data-rp-drop")
     const r = state.replies.find((x) => x.id === id)
     if (!r) return
-    const to = cat === "Sem categoria" ? null : cat
-    const before = r.category || null
-    if (before === to) return
-    // muda na hora (sem esperar o servidor) e confirma depois
-    r.category = to
-    render()
-    ensureBar()
-    const res = await api("PATCH", `/api/crm/quick-replies/${id}`, { category: to })
-    if (!res.ok) {
-      r.category = before
-      render()
-      ensureBar()
-      return toast((res.data && res.data.error) || "Não consegui mover a resposta.")
-    }
-    toast(`Movida pra ${to || "Sem categoria"}.`)
+    // nova ordem da categoria de destino: antes/depois da mensagem embaixo do mouse, ou no fim
+    const old = catReplies(cat).map((x) => x.id)
+    const ids = old.filter((x) => x !== id)
+    let pos = ids.length
+    if (at) { const k = ids.indexOf(at.id); if (k >= 0) pos = at.before ? k : k + 1 }
+    ids.splice(pos, 0, id)
+    const changedCat = catName(r) !== cat
+    if (!changedCat && ids.join() === old.join()) return // ficou onde estava
+    if (await saveReplyOrder(cat, ids) && changedCat) toast(`Movida pra ${cat}.`)
   })
   root.addEventListener("submit", onSubmit)
   root.addEventListener("input", onInput)
@@ -830,6 +837,39 @@ function allCats() {
   return seen.sort((a, b) => (pos(a) - pos(b)) || a.localeCompare(b, "pt-BR"))
 }
 
+/** As mensagens de uma categoria, na ordem em que aparecem. */
+function catReplies(cat) {
+  const key = cat === "Sem categoria" ? null : cat
+  return state.replies.filter((r) => (r.category || null) === key)
+}
+
+/** Salva a ordem das mensagens de uma categoria (e traz pra ela as que vieram de outra). Muda na tela na hora. */
+async function saveReplyOrder(cat, ids) {
+  const category = cat === "Sem categoria" ? null : cat
+  const set = new Set(ids)
+  const moved = ids.map((id) => state.replies.find((x) => x.id === id)).filter(Boolean)
+  moved.forEach((r, i) => { r.category = category; r.position = i })
+  state.replies = [...state.replies.filter((r) => !set.has(r.id)), ...moved]
+  render(); ensureBar()
+  const res = await api("PUT", "/api/crm/quick-replies/order", { category, ids })
+  if (!res.ok) {
+    toast((res.data && res.data.error) || "Não consegui salvar a ordem das mensagens.")
+    await loadReplies(); render(); ensureBar()
+    return false
+  }
+  return true
+}
+
+/** Ordem da barra embaixo do campo: as favoritas primeiro, depois a ordem das categorias e das mensagens. */
+function orderedReplies() {
+  const cats = allCats()
+  const ci = (r) => (r.category ? cats.indexOf(r.category) : Infinity)
+  return state.replies
+    .map((r, i) => [r, i])
+    .sort(([a, ia], [b, ib]) => (Number(b.favorite) - Number(a.favorite)) || (ci(a) - ci(b)) || ((a.position || 0) - (b.position || 0)) || (ia - ib))
+    .map(([r]) => r)
+}
+
 /** Salva a nova ordem das categorias (muda na tela na hora). */
 async function saveCatOrder(names) {
   const order = names.filter((n) => n && n !== "Sem categoria")
@@ -911,9 +951,12 @@ function syncReplyForm() {
   for (const k of ["name", "category", "shortcut", "text", "contactName", "contactPhone"]) if (fd.has(k)) rp.form[k] = String(fd.get(k))
 }
 
-function rpCard(r) {
+function rpCard(r, i = 0, arr = [r]) {
   const compact = prefs.compact
-  const acts = `<span class="rp-actions">
+  const arrows = state.repliesQuery.trim() ? "" :
+    `<button data-rp-act="up" data-rp-id="${esc(r.id)}" title="Subir" ${i === 0 ? "disabled" : ""}>${icon("arrowup", 14)}</button>` +
+    `<button data-rp-act="down" data-rp-id="${esc(r.id)}" title="Descer" ${i === arr.length - 1 ? "disabled" : ""}>${icon("arrowdown", 14)}</button>`
+  const acts = `<span class="rp-actions">${arrows}
       <button data-rp-act="send" data-rp-id="${esc(r.id)}" title="Enviar">${icon("send", 14)}</button>
       <button data-rp-act="dup" data-rp-id="${esc(r.id)}" title="Duplicar">${icon("copy", 14)}</button>
       <button data-rp-act="edit" data-rp-id="${esc(r.id)}" title="Editar">${icon("pencil", 14)}</button>
@@ -1080,6 +1123,15 @@ async function onReplyAction(act, id, btn) {
   }
   if (act.startsWith("type-")) { syncReplyForm(); rp.form.type = act.slice(5); return render() }
   if (!r) return
+  if (act === "up" || act === "down") {
+    const cat = catName(r)
+    const ids = catReplies(cat).map((x) => x.id)
+    const i = ids.indexOf(r.id)
+    const j = act === "up" ? i - 1 : i + 1
+    if (i < 0 || j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    return saveReplyOrder(cat, ids)
+  }
   if (act === "send") { state.open = false; render(); return useReply(r) } // fecha o painel pra você ver o que o WhatsApp está fazendo
   if (act === "fav") {
     r.favorite = !r.favorite
@@ -1751,7 +1803,7 @@ async function clickSend(timeoutMs = 1500) {
 }
 
 function barReplies() {
-  let list = matchReplies("").filter((r) => r.type !== "SEQUENCE")
+  let list = orderedReplies().filter((r) => r.type !== "SEQUENCE")
   if (prefs.barCat) list = list.filter((r) => (r.category || "Sem categoria") === prefs.barCat)
   return list.slice(0, 80)
 }

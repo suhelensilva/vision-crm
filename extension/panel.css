@@ -264,6 +264,9 @@ html.vcrm-on #app { width: calc(100vw - var(--vcrm-pad, 44px)) !important; max-w
 .rp-actions button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--vcrm-text-2); cursor: pointer; }
 .rp-actions button:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .rp-actions button[data-rp-act="del"]:hover { color: #ff7a8a; }
+.rp-actions button:disabled { opacity: 0.3; cursor: default; background: transparent; }
+.rp-card.rp-card-before { box-shadow: 0 -3px 0 -1px var(--vcrm-btn); }
+.rp-card.rp-card-after { box-shadow: 0 3px 0 -1px var(--vcrm-btn); }
 .rp-form label.rp-l, .rp-prefs label.rp-l { font-size: 12px; font-weight: 600; color: var(--text); margin-top: 4px; }
 .rp-form label.rp-l span, .rp-prefs label.rp-l span { font-weight: 400; color: var(--faint); }
 .rp-form label.rp-l b { color: var(--vcrm-btn); }

@@ -37,7 +37,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const data: Record<string, unknown> = {}
   if (d.name !== undefined) data.name = d.name
-  if (d.category !== undefined) data.category = d.category
+  if (d.category !== undefined) {
+    data.category = d.category
+    // mudou de categoria: vai pro fim da categoria nova
+    if (d.category !== current.category) {
+      const last = await prisma.quickReply.aggregate({ where: { userId: user.id }, _max: { position: true } })
+      data.position = (last._max.position ?? -1) + 1
+    }
+  }
   if (d.shortcut !== undefined) data.shortcut = d.shortcut
   if (d.favorite !== undefined) data.favorite = d.favorite
 

@@ -212,6 +212,29 @@ export function QuickRepliesBoard() {
     }
   }
 
+  /** Sobe/desce a mensagem dentro da categoria (muda na tela na hora e salva). */
+  async function moveReply(i: QuickReplyView, dir: -1 | 1) {
+    const key = i.category ?? null
+    const ids = (items ?? []).filter((x) => (x.category ?? null) === key).map((x) => x.id)
+    const a = ids.indexOf(i.id)
+    const b = a + dir
+    if (a < 0 || b < 0 || b >= ids.length) return
+    ;[ids[a], ids[b]] = [ids[b], ids[a]]
+    setItems((prev) => {
+      if (!prev) return prev
+      const set = new Set(ids)
+      const byId = new Map(prev.map((x) => [x.id, x]))
+      const moved = ids.map((id, n) => ({ ...(byId.get(id) as QuickReplyView), position: n }))
+      return [...prev.filter((x) => !set.has(x.id)), ...moved]
+    })
+    try {
+      await call("PUT", "/api/crm/quick-replies/order", { category: key, ids })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não consegui salvar a ordem.")
+      await load()
+    }
+  }
+
   async function remove(i: QuickReplyView) {
     if (!confirm(`Excluir "${i.name}"? Não dá pra desfazer.`)) return
     try {
@@ -221,6 +244,9 @@ export function QuickRepliesBoard() {
       setError(e instanceof Error ? e.message : "Não consegui excluir.")
     }
   }
+
+  // as setas das mensagens só aparecem sem busca/filtro (senão a ordem na tela não é a da categoria inteira)
+  const canReorder = !search.trim() && filter === "todas"
 
   const toggleGroup = (key: string) =>
     setCollapsed((prev) => {
@@ -329,13 +355,19 @@ export function QuickRepliesBoard() {
               )}
               {!closed && list.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 8 }}>
-                  {list.map((i) => (
+                  {list.map((i, idx) => (
                     <div key={i.id} className="v-hover-card" style={{ ...card, padding: "12px 14px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <span title={TYPE_INFO[i.type].label} style={typeIcon}><TypeIcon kind={i.type} size={16} /></span>
                         <strong style={{ flex: 1, fontSize: 14, color: "var(--strong)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.name}</strong>
                         {(
                           <span className="v-hover-acts" style={{ display: "flex", gap: 2 }}>
+                            {canReorder && (
+                              <>
+                                <button title="Subir" aria-label={`Subir ${i.name}`} onClick={() => moveReply(i, -1)} disabled={idx === 0} style={{ ...iconBtn, opacity: idx === 0 ? 0.3 : 1 }}><ArrowUp size={16} /></button>
+                                <button title="Descer" aria-label={`Descer ${i.name}`} onClick={() => moveReply(i, 1)} disabled={idx === list.length - 1} style={{ ...iconBtn, opacity: idx === list.length - 1 ? 0.3 : 1 }}><ArrowDown size={16} /></button>
+                              </>
+                            )}
                             <button title="Duplicar" aria-label="Duplicar" onClick={() => duplicate(i)} style={iconBtn}><Copy size={16} /></button>
                             <button title="Editar" aria-label="Editar" onClick={() => setEditor({ mode: "edit", item: i })} style={iconBtn}><Pencil size={16} /></button>
                             <button title="Excluir" aria-label="Excluir" onClick={() => remove(i)} style={{ ...iconBtn, color: "var(--danger)" }}><Trash2 size={16} /></button>

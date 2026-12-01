@@ -201,6 +201,15 @@ aplicada no banco), então valem igual na extensão e no site. API:
 `?name=X&mensagens=mover|apagar`). Categorias nunca arrumadas vão pro fim, em
 ordem alfabética.
 
+**Ordem das mensagens:** passando o mouse numa mensagem aparecem as setas
+(↑ ↓) pra subir ou descer dentro da categoria (as setas somem durante uma busca).
+Na extensão também dá pra arrastar a mensagem pra cima/baixo de outra, até em
+outra categoria (aparece uma linha rosa onde ela vai cair). Fica salvo em
+`QuickReply.position` (`PUT /api/crm/quick-replies/order {category, ids}`).
+Mensagem nova ou que muda de categoria vai pro fim. A **barra embaixo do campo
+de mensagem** segue essa ordem: favoritas primeiro, depois a ordem das
+categorias e das mensagens.
+
 **Emojis:** botão **😊 Emoji** junto das variáveis, na janela de criar/editar
 resposta (extensão e site) e na mensagem antes do Pix. São os emojis oficiais
 que o WhatsApp aceita (até a versão 15.0), em categorias como no celular, com

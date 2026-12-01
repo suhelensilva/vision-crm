@@ -13,6 +13,7 @@ export type QuickReplyView = {
   category: string | null
   favorite: boolean
   usageCount: number
+  position: number // ordem dentro da categoria (ela arruma com as setas ou arrastando)
   shortcut: string | null
   text: string | null // mensagem (Texto) ou legenda (Imagem, Vídeo, Documento)
   contactName: string | null
@@ -31,6 +32,7 @@ type Row = {
   category: string | null
   favorite: boolean
   usageCount: number
+  position: number
   shortcut: string | null
   text: string | null
   contactName: string | null
@@ -49,6 +51,7 @@ export const toView = (r: Row): QuickReplyView => ({
   category: r.category,
   favorite: r.favorite,
   usageCount: r.usageCount,
+  position: r.position,
   shortcut: r.shortcut,
   text: r.text,
   contactName: r.contactName,
