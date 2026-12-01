@@ -223,6 +223,18 @@ html.vcrm-on #app { width: calc(100vw - var(--vcrm-pad, 44px)) !important; max-w
 .rp-cat-head i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .rp-cat-head b { color: var(--vcrm-text-2); }
 .rp-cat-head em { margin-left: auto; font-style: normal; display: grid; place-items: center; }
+.rp-cat-head[draggable="true"] { cursor: grab; }
+.rp-grip { display: grid; place-items: center; margin: 0 -4px 0 -2px; color: var(--vcrm-faint); }
+.rp-cat-tools { margin-left: auto; display: flex; align-items: center; gap: 1px; opacity: 0; transition: opacity 0.12s ease; }
+.rp-cat-tools + em { margin-left: 2px; }
+.rp-cat-head:hover .rp-cat-tools, .rp-cat-head:focus-within .rp-cat-tools { opacity: 1; }
+.rp-cat-tools button { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.rp-cat-tools button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+.rp-cat-tools button.danger:hover { color: #ff7a8a; }
+.rp-cat-tools button:disabled { opacity: 0.3; cursor: default; }
+.rp-group.rp-cat-before { box-shadow: 0 -3px 0 -1px var(--vcrm-btn); }
+.rp-group.rp-cat-after { box-shadow: 0 3px 0 -1px var(--vcrm-btn); }
+.rp-group.rp-dragging { opacity: 0.45; }
 .rp-catdel { width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .rp-catdel:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
 .rp-catdup { width: 22px; height: 22px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; opacity: 0.6; }
@@ -481,3 +493,11 @@ html.vcrm-on #app { width: calc(100vw - var(--vcrm-pad, 44px)) !important; max-w
 #vcrm-emoji .ve-foot { padding: 7px 12px; font-size: 11px; color: var(--vcrm-ic); border-top: 1px solid var(--vcrm-soft); }
 #vcrm-emoji kbd { padding: 0 5px; font-family: inherit; font-size: 10px; border: 1px solid var(--vcrm-line); border-radius: 4px; }
 .rp-emoji { align-self: flex-start; }
+
+/* Excluir categoria: escolher o que fazer com as mensagens */
+#vcrm-ed .ed-choice { display: grid; gap: 10px; }
+#vcrm-ed .ed-choice button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; text-align: left; cursor: pointer; color: var(--vcrm-text); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(154, 155, 155, 0.35); border-radius: 12px; font-size: 14px; }
+#vcrm-ed .ed-choice button:hover { background: rgba(255, 255, 255, 0.08); }
+#vcrm-ed .ed-choice button small { font-size: 12px; color: var(--vcrm-ic); }
+#vcrm-ed .ed-choice button.danger { border-color: rgba(255, 122, 89, 0.4); }
+#vcrm-ed .ed-choice button.danger b { color: #ffb39c; }

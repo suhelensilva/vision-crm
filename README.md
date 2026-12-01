@@ -190,6 +190,17 @@ Página **Respostas rápidas** (`/dashboard/respostas`): mensagens prontas.
 - Regra única de nomes em `lib/names.ts` (tira a palavra "cliente" e ignora
   "Cliente WhatsApp"), usada por mensagens, cobranças e Meta.
 
+**Categorias:** passando o mouse no nome da categoria aparecem as setas
+(↑ ↓) pra mudar a ordem e a lixeira pra excluir. Na extensão também dá pra
+arrastar a categoria pela alcinha (⠿). Ao excluir uma categoria com mensagens,
+ela escolhe: **manter as mensagens** (vão para Sem categoria) ou **apagar tudo**.
+"Sem categoria" fica sempre por último. A ordem e as categorias vazias ficam no
+servidor (tabela `quick_reply_categories`, migração `20261130000000`, já
+aplicada no banco), então valem igual na extensão e no site. API:
+`/api/crm/quick-replies/categories` (GET lista, POST cria, PUT ordem, DELETE
+`?name=X&mensagens=mover|apagar`). Categorias nunca arrumadas vão pro fim, em
+ordem alfabética.
+
 **Emojis:** botão **😊 Emoji** junto das variáveis, na janela de criar/editar
 resposta (extensão e site) e na mensagem antes do Pix. São os emojis oficiais
 que o WhatsApp aceita (até a versão 15.0), em categorias como no celular, com

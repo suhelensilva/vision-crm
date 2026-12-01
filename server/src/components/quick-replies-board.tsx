@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronRight, Copy, CopyPlus, Paperclip, Pencil, Plus, Search, Star, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, CopyPlus, Paperclip, Pencil, Plus, Search, Star, Trash2 } from "lucide-react"
 import type { QuickReplyView } from "@/lib/quick-replies"
 import {
   MAX_ACCOUNT_BYTES, MAX_CAPTION, MEDIA_RULES, QUICK_REPLY_TYPES, TYPE_INFO, formatBytes, isMediaKind,
@@ -69,10 +69,18 @@ export function QuickRepliesBoard() {
   const [editor, setEditor] = useState<Editor>(null)
   const [copyingCat, setCopyingCat] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // ordem das categorias escolhida por ela (e as categorias ainda vazias), guardada no servidor
+  const [catOrder, setCatOrder] = useState<string[]>([])
+  const [delCat, setDelCat] = useState<{ key: string; count: number } | null>(null)
 
   const load = useCallback(async () => {
     try {
-      setItems(await call("GET", "/api/crm/quick-replies"))
+      const [list, cats] = await Promise.all([
+        call("GET", "/api/crm/quick-replies"),
+        call("GET", "/api/crm/quick-replies/categories").catch(() => null),
+      ])
+      setItems(list)
+      if (cats && Array.isArray(cats.categories)) setCatOrder(cats.categories.map((c: { name: string }) => c.name))
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não consegui carregar as respostas.")
@@ -83,10 +91,15 @@ export function QuickRepliesBoard() {
     load()
   }, [load])
 
-  const categories = useMemo(
-    () => [...new Set((items ?? []).map((i) => i.category).filter((c): c is string => Boolean(c)))],
-    [items]
-  )
+  // Todas as categorias, na ordem escolhida; as que nunca foram arrumadas vêm depois.
+  const allKeys = useMemo(() => {
+    const seen: string[] = []
+    for (const i of items ?? []) if (i.category && !seen.includes(i.category)) seen.push(i.category)
+    for (const c of catOrder) if (!seen.includes(c)) seen.push(c)
+    const pos = (k: string) => { const n = catOrder.indexOf(k); return n === -1 ? Infinity : n }
+    return seen.sort((a, b) => (pos(a) - pos(b)) || a.localeCompare(b, "pt-BR")) // as nunca arrumadas: em ordem alfabética (igual à extensão)
+  }, [items, catOrder])
+  const categories = allKeys
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -101,15 +114,65 @@ export function QuickRepliesBoard() {
   // Espaço usado pelos arquivos (o limite é por conta)
   const usedBytes = useMemo(() => (items ?? []).reduce((sum, i) => sum + (i.mediaSize ?? 0), 0), [items])
 
-  // Agrupa por categoria, na ordem em que aparecem; "sem categoria" por último.
+  // Agrupa por categoria, na ordem escolhida; "sem categoria" sempre por último.
   const groups = useMemo(() => {
     const map = new Map<string, QuickReplyView[]>()
     for (const i of visible) {
       const key = i.category ?? NO_CATEGORY
       map.set(key, [...(map.get(key) ?? []), i])
     }
-    return [...map.entries()].sort(([a], [b]) => (a === NO_CATEGORY ? 1 : b === NO_CATEGORY ? -1 : 0))
-  }, [visible])
+    // categorias ainda vazias também aparecem (quando não está buscando nem filtrando)
+    if (!search.trim() && filter === "todas") for (const c of allKeys) if (!map.has(c)) map.set(c, [])
+    const pos = (k: string) => (k === NO_CATEGORY ? Infinity : allKeys.indexOf(k))
+    return [...map.entries()].sort(([a], [b]) => pos(a) - pos(b))
+  }, [visible, allKeys, search, filter])
+
+  /** Salva a nova ordem das categorias (muda na tela na hora). */
+  async function saveOrder(next: string[]) {
+    setCatOrder(next)
+    try {
+      const r = await call("PUT", "/api/crm/quick-replies/categories", { order: next })
+      setCatOrder(r.categories.map((c: { name: string }) => c.name))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não consegui salvar a ordem.")
+      await load()
+    }
+  }
+
+  function moveCategory(key: string, dir: -1 | 1) {
+    const keys = [...allKeys]
+    const i = keys.indexOf(key)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= keys.length) return
+    ;[keys[i], keys[j]] = [keys[j], keys[i]]
+    saveOrder(keys)
+  }
+
+  /** Excluir categoria: "mover" leva as mensagens pra Sem categoria; "apagar" apaga as mensagens junto. */
+  async function deleteCategory(key: string, mode: "mover" | "apagar") {
+    setDelCat(null)
+    try {
+      const r = await call("DELETE", `/api/crm/quick-replies/categories?name=${encodeURIComponent(key)}&mensagens=${mode}`)
+      await load()
+      setError(null)
+      const n = r.count as number
+      setNotice(
+        mode === "apagar"
+          ? `Categoria "${key}" apagada, com ${n} mensage${n === 1 ? "m" : "ns"}.`
+          : n
+            ? `Categoria "${key}" apagada. ${n === 1 ? "A mensagem foi" : `As ${n} mensagens foram`} para Sem categoria.`
+            : `Categoria "${key}" apagada.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não consegui excluir a categoria.")
+    }
+  }
+
+  function askDeleteCategory(key: string) {
+    const count = (items ?? []).filter((i) => i.category === key).length
+    if (count === 0) return deleteCategory(key, "mover")
+    setDelCat({ key, count })
+  }
 
   async function toggleFavorite(i: QuickReplyView) {
     setItems((prev) => prev?.map((x) => (x.id === i.id ? { ...x, favorite: !x.favorite } : x)) ?? prev)
@@ -219,9 +282,11 @@ export function QuickRepliesBoard() {
       ) : (
         groups.map(([key, list]) => {
           const closed = collapsed.has(key)
+          const real = key !== NO_CATEGORY
+          const at = allKeys.indexOf(key)
           return (
             <div key={key}>
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <div className="v-hover-card" style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <button onClick={() => toggleGroup(key)} style={groupHeader}>
                   <span style={{ width: 8, height: 8, flex: "none", borderRadius: "50%", background: catColor(key) }} />
                   <span style={{ fontWeight: 700, fontSize: 12, letterSpacing: 1, color: "var(--vred)" }}>{key}</span>
@@ -230,17 +295,39 @@ export function QuickRepliesBoard() {
                     {closed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
                   </span>
                 </button>
-                <button
-                  title="Copiar categoria (com todas as mensagens)"
-                  aria-label={`Copiar a categoria ${key}`}
-                  onClick={() => duplicateCategory(key)}
-                  disabled={copyingCat !== null}
-                  style={{ ...iconBtn, flex: "none", opacity: copyingCat === key ? 0.5 : 1 }}
-                >
-                  <CopyPlus size={16} />
-                </button>
+                <span className="v-hover-acts" style={{ display: "flex", alignItems: "center", gap: 2, flex: "none" }}>
+                  {real && (
+                    <>
+                      <button title="Subir a categoria" aria-label={`Subir a categoria ${key}`} onClick={() => moveCategory(key, -1)} disabled={at <= 0} style={{ ...iconBtn, opacity: at <= 0 ? 0.3 : 1 }}>
+                        <ArrowUp size={16} />
+                      </button>
+                      <button title="Descer a categoria" aria-label={`Descer a categoria ${key}`} onClick={() => moveCategory(key, 1)} disabled={at === allKeys.length - 1} style={{ ...iconBtn, opacity: at === allKeys.length - 1 ? 0.3 : 1 }}>
+                        <ArrowDown size={16} />
+                      </button>
+                    </>
+                  )}
+                  {list.length > 0 && (
+                    <button
+                      title="Copiar categoria (com todas as mensagens)"
+                      aria-label={`Copiar a categoria ${key}`}
+                      onClick={() => duplicateCategory(key)}
+                      disabled={copyingCat !== null}
+                      style={{ ...iconBtn, opacity: copyingCat === key ? 0.5 : 1 }}
+                    >
+                      <CopyPlus size={16} />
+                    </button>
+                  )}
+                  {real && (
+                    <button title="Excluir a categoria" aria-label={`Excluir a categoria ${key}`} onClick={() => askDeleteCategory(key)} style={{ ...iconBtn, color: "var(--danger)" }}>
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </span>
               </div>
-              {!closed && (
+              {!closed && list.length === 0 && (
+                <p style={{ ...helper, margin: "6px 2px 0" }}>Categoria vazia. Ao criar ou editar uma resposta, escolha esta categoria.</p>
+              )}
+              {!closed && list.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 8 }}>
                   {list.map((i) => (
                     <div key={i.id} className="v-hover-card" style={{ ...card, padding: "12px 14px" }}>
@@ -280,6 +367,30 @@ export function QuickRepliesBoard() {
             </div>
           )
         })
+      )}
+
+      {delCat && (
+        <div style={overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setDelCat(null) }}>
+          <div style={{ ...modal, width: 460 }} role="dialog" aria-modal="true">
+            <h2 style={modalTitle}>Excluir a categoria {delCat.key}?</h2>
+            <p style={{ ...helper, textAlign: "center", margin: "0 0 14px" }}>
+              Ela tem {delCat.count} mensage{delCat.count === 1 ? "m" : "ns"}. O que fazer com {delCat.count === 1 ? "ela" : "elas"}?
+            </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              <button onClick={() => deleteCategory(delCat.key, "mover")} style={choice}>
+                <b>Manter as mensagens</b>
+                <small style={choiceSub}>Só a categoria some. As mensagens vão para Sem categoria.</small>
+              </button>
+              <button onClick={() => deleteCategory(delCat.key, "apagar")} style={{ ...choice, borderColor: "var(--late-line)" }}>
+                <b style={{ color: "var(--late-text)" }}>Apagar tudo</b>
+                <small style={choiceSub}>A categoria e as {delCat.count} mensagens. Não dá pra desfazer.</small>
+              </button>
+            </div>
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
+              <button onClick={() => setDelCat(null)} style={ghost}>Cancelar</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editor && (
@@ -545,6 +656,8 @@ const searchBox: React.CSSProperties = {
 }
 /** Campo sem moldura própria (a moldura é do contêiner). */
 const bare: React.CSSProperties = { flex: 1, background: "transparent", border: "none", boxShadow: "none", padding: 0, fontSize: 13, outline: "none", color: "var(--text)", width: "100%" }
+const choice: React.CSSProperties = { ...inner, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3, padding: "12px 14px", textAlign: "left", cursor: "pointer", color: "var(--text)", fontSize: 14 }
+const choiceSub: React.CSSProperties = { fontSize: 12, color: "var(--muted)" }
 const groupHeader: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, width: "100%", background: "none", border: "none", cursor: "pointer", padding: "4px 2px" }
 const typeIcon: React.CSSProperties = { width: 30, height: 30, borderRadius: 9, background: "var(--vio-bg)", border: "1px solid var(--soft)", color: "var(--muted)", display: "grid", placeItems: "center", flexShrink: 0 }
 const preview: React.CSSProperties = { fontSize: 13, color: "var(--text-2)", margin: "8px 0 0", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", whiteSpace: "pre-wrap" }

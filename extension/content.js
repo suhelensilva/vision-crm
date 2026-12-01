@@ -27,6 +27,7 @@ const state = {
   reminders: [],
   lists: [],
   replies: [],
+  categories: [], // categorias salvas no servidor: ordem escolhida e as vazias [{ name, position }]
   repliesQuery: "",
   myName: "",
   apiUrl: "",
@@ -73,6 +74,9 @@ const ICONS = {
   filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
   chevronright: '<path d="m9 18 6-6-6-6"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  arrowup: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  arrowdown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   copyplus: '<line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M6.38 18.7 4 21"/><path d="M17.64 18.67 20 21"/>',
@@ -295,7 +299,58 @@ function ensureRoot() {
     root.querySelectorAll(".rp-dragging").forEach((n) => n.classList.remove("rp-dragging"))
     if (renderLater) { renderLater = false; render() }
   }
+  let dragCat = null
+  const clearCatMarks = () => root.querySelectorAll(".rp-cat-before, .rp-cat-after").forEach((n) => n.classList.remove("rp-cat-before", "rp-cat-after"))
+  const catDropAt = (e) => {
+    const g = groupAt(e)
+    if (!g) return null
+    const target = g.getAttribute("data-rp-drop")
+    const r = g.getBoundingClientRect()
+    const before = target === "Sem categoria" ? true : e.clientY < r.top + Math.min(r.height / 2, 60)
+    return { g, target, before }
+  }
   root.addEventListener("dragstart", (e) => {
+    const head = e.target.closest && e.target.closest("[data-rp-catdrag]")
+    if (head && !(e.target.closest && e.target.closest("[data-rp-drag]"))) {
+      e.stopPropagation()
+      dragCat = head.getAttribute("data-rp-catdrag")
+      dragActive = true
+      try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "vcrm-cat:" + dragCat) } catch {}
+      const grp = head.closest(".rp-group")
+      if (grp) grp.classList.add("rp-dragging")
+      return
+    }
+  })
+  root.addEventListener("dragover", (e) => {
+    if (!dragCat) return
+    e.stopPropagation()
+    const at = catDropAt(e)
+    clearCatMarks()
+    if (!at || at.target === dragCat) return
+    e.preventDefault()
+    try { e.dataTransfer.dropEffect = "move" } catch {}
+    at.g.classList.add(at.before ? "rp-cat-before" : "rp-cat-after")
+  })
+  root.addEventListener("drop", (e) => {
+    if (!dragCat) return
+    e.stopPropagation()
+    e.preventDefault()
+    const at = catDropAt(e)
+    const moving = dragCat
+    dragCat = null
+    clearCatMarks()
+    endDrag()
+    if (!at || at.target === moving) return
+    const names = allCats().filter((n) => n !== moving)
+    let i = at.target === "Sem categoria" ? names.length : names.indexOf(at.target)
+    if (i < 0) i = names.length
+    if (!at.before && at.target !== "Sem categoria") i++
+    names.splice(i, 0, moving)
+    saveCatOrder(names)
+  })
+  root.addEventListener("dragend", () => { if (dragCat) { dragCat = null; clearCatMarks(); endDrag() } })
+  root.addEventListener("dragstart", (e) => {
+    if (dragCat) return
     const card = e.target.closest && e.target.closest("[data-rp-drag]")
     if (!card) return
     e.stopPropagation()
@@ -760,8 +815,70 @@ const catName = (r) => r.category || "Sem categoria"
 const VAR_CHIPS = [["{primeiro_nome}", "Primeiro nome"], ["{nome_completo}", "Nome completo"], ["{saudacao}", "Saudação"], ["{seu_nome}", "Seu nome"], ["{telefone}", "Telefone"], ["{data_de_hoje}", "Data de hoje"], ["{hora_agora}", "Hora agora"]]
 
 async function loadReplies() {
-  const res = await api("GET", "/api/crm/quick-replies")
+  const [res, cats] = await Promise.all([api("GET", "/api/crm/quick-replies"), api("GET", "/api/crm/quick-replies/categories")])
   if (res.ok && Array.isArray(res.data)) state.replies = res.data
+  if (cats.ok && cats.data && Array.isArray(cats.data.categories)) { state.categories = cats.data.categories; migrateLocalCats() }
+}
+
+/** Todas as categorias (das respostas e as salvas, inclusive vazias), na ordem escolhida. Sem o "Sem categoria". */
+function allCats() {
+  const seen = []
+  for (const r of state.replies) if (r.category && !seen.includes(r.category)) seen.push(r.category)
+  for (const k of state.categories || []) if (!seen.includes(k.name)) seen.push(k.name)
+  const order = (state.categories || []).map((k) => k.name)
+  const pos = (n) => { const i = order.indexOf(n); return i === -1 ? Infinity : i }
+  return seen.sort((a, b) => (pos(a) - pos(b)) || a.localeCompare(b, "pt-BR"))
+}
+
+/** Salva a nova ordem das categorias (muda na tela na hora). */
+async function saveCatOrder(names) {
+  const order = names.filter((n) => n && n !== "Sem categoria")
+  state.categories = order.map((name, position) => ({ name, position }))
+  render(); ensureBar()
+  const res = await api("PUT", "/api/crm/quick-replies/categories", { order })
+  if (res.ok && res.data && Array.isArray(res.data.categories)) state.categories = res.data.categories
+  else { toast("Não consegui salvar a ordem das categorias."); await loadReplies(); render(); ensureBar() }
+}
+
+/** As categorias vazias que antes ficavam só neste computador passam pro servidor (uma vez). */
+let migratingCats = false
+async function migrateLocalCats() {
+  const local = prefs.extraCats || []
+  if (migratingCats || !local.length) return
+  migratingCats = true
+  try {
+    for (const name of local) if (!(state.categories || []).some((k) => k.name === name)) await api("POST", "/api/crm/quick-replies/categories", { name })
+    prefs.extraCats = []
+    savePrefs()
+    const cats = await api("GET", "/api/crm/quick-replies/categories")
+    if (cats.ok && cats.data && Array.isArray(cats.data.categories)) state.categories = cats.data.categories
+    render()
+  } finally { migratingCats = false }
+}
+
+/** Pergunta o que fazer com as mensagens ao excluir uma categoria. Devolve "mover", "apagar" ou null. */
+function askDeleteCategory(cat, n) {
+  return new Promise((resolve) => {
+    const old = document.getElementById("vcrm-ed")
+    if (old) old.remove()
+    const root = document.createElement("div")
+    root.id = "vcrm-ed"
+    root.innerHTML = `<div class="ed-box" role="dialog" aria-modal="true" style="width:460px">
+      <h2>Excluir a categoria ${esc(cat)}?</h2>
+      <p class="ed-help" style="text-align:center;margin:-4px 0 12px">Ela tem ${n} mensage${n === 1 ? "m" : "ns"}. O que fazer com ${n === 1 ? "ela" : "elas"}?</p>
+      <div class="ed-choice">
+        <button type="button" data-a="mover"><b>Manter as mensagens</b><small>Só a categoria some. As mensagens vão para Sem categoria.</small></button>
+        <button type="button" data-a="apagar" class="danger"><b>Apagar tudo</b><small>A categoria e as ${n} mensage${n === 1 ? "m" : "ns"}. Não dá pra desfazer.</small></button>
+      </div>
+      <div class="ed-row"><button type="button" class="ed-ghost" data-a="">Cancelar</button></div></div>`
+    document.body.appendChild(root)
+    for (const ev of ["keydown", "keyup", "keypress"]) root.addEventListener(ev, (e) => e.stopPropagation())
+    const done = (v) => { root.remove(); window.removeEventListener("keydown", onKey, true); resolve(v) }
+    const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); done(null) } }
+    window.addEventListener("keydown", onKey, true)
+    root.addEventListener("mousedown", (e) => { if (e.target === root) done(null) })
+    root.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a || null) })
+  })
 }
 
 function openReplyForm(init) {
@@ -773,7 +890,7 @@ function openReplyForm(init) {
     kind: init && init.kind ? init.kind : null,
     file: init && init.file ? init.file : null,
     name: init && init.name ? init.name : "",
-    categories: [...new Set(state.replies.map((r) => r.category).filter(Boolean))],
+    categories: allCats(),
     onSaved: async () => { await loadReplies(); ensureBar(); render(); toast("Resposta salva.") },
   })
 }
@@ -820,8 +937,10 @@ function renderReplies() {
   const list = state.replies.filter((r) => !q || r.name.toLowerCase().includes(q) || (r.shortcut || "").toLowerCase().includes(q) || (r.text || "").toLowerCase().includes(q) || catName(r).toLowerCase().includes(q))
   const groups = new Map()
   for (const r of list) { const c = catName(r); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(r) }
-  if (!q) for (const ec of prefs.extraCats || []) if (!groups.has(ec)) groups.set(ec, [])
-  const cats = [...groups.keys()].sort((a, b) => (a === "Sem categoria" ? 1 : b === "Sem categoria" ? -1 : a.localeCompare(b, "pt-BR")))
+  const order = allCats()
+  if (!q) for (const k of order) if (!groups.has(k)) groups.set(k, []) // categorias vazias também aparecem
+  const pos = (k) => (k === "Sem categoria" ? Infinity : order.indexOf(k))
+  const cats = [...groups.keys()].sort((a, b) => pos(a) - pos(b))
 
   const prefsBox = rp.prefsOpen ? `<div class="vc-card rp-prefs">
       <div class="vc-sec first">Preferências</div>
@@ -848,15 +967,19 @@ function renderReplies() {
     ${cats.length ? cats.map((c) => {
       const closed = !!(prefs.collapsed && prefs.collapsed[c])
       const items = groups.get(c)
-      const canDel = !items.length && (prefs.extraCats || []).includes(c)
-      return `<div class="rp-group" data-rp-drop="${esc(c)}"><div class="rp-cat-head" data-rp-act="toggle" data-rp-cat="${esc(c)}"><i style="background:${c === "Sem categoria" ? "var(--faint)" : `hsl(${catHue(c)} 60% 55%)`}"></i><b>${esc(c.toUpperCase())}</b><span>(${items.length})</span>${items.length ? `<button class="rp-catdup" data-rp-act="dupcat" data-rp-cat="${esc(c)}" title="Copiar categoria (com todas as mensagens)">${icon("copyplus", 13)}</button>` : ""}${canDel ?`<button class="rp-catdel" data-rp-act="delcat" data-rp-cat="${esc(c)}" title="Apagar categoria vazia">${icon("x", 12)}</button>` : ""}<em>${icon(closed ? "chevronright" : "chevrondown", 14)}</em></div>${closed ? "" : items.length ? items.map(rpCard).join("") : '<div class="rp-empty">Arraste uma resposta pra cá</div>'}</div>`
+      const real = c !== "Sem categoria"
+      const at = order.indexOf(c)
+      const tools = (real ? `<button data-rp-act="catup" data-rp-cat="${esc(c)}" title="Subir a categoria" ${at <= 0 ? "disabled" : ""}>${icon("arrowup", 13)}</button><button data-rp-act="catdown" data-rp-cat="${esc(c)}" title="Descer a categoria" ${at >= order.length - 1 ? "disabled" : ""}>${icon("arrowdown", 13)}</button>` : "") +
+        (items.length ? `<button data-rp-act="dupcat" data-rp-cat="${esc(c)}" title="Copiar categoria (com todas as mensagens)">${icon("copyplus", 13)}</button>` : "") +
+        (real ? `<button class="danger" data-rp-act="delcat" data-rp-cat="${esc(c)}" title="Excluir a categoria">${icon("trash", 13)}</button>` : "")
+      return `<div class="rp-group" data-rp-drop="${esc(c)}"><div class="rp-cat-head" data-rp-act="toggle" data-rp-cat="${esc(c)}"${real ? ` draggable="true" data-rp-catdrag="${esc(c)}"` : ""}>${real ? `<span class="rp-grip" title="Arraste pra mudar a ordem">${icon("grip", 13)}</span>` : ""}<i style="background:${real ? `hsl(${catHue(c)} 60% 55%)` : "var(--faint)"}"></i><b>${esc(c.toUpperCase())}</b><span>(${items.length})</span>${tools ? `<span class="rp-cat-tools">${tools}</span>` : ""}<em>${icon(closed ? "chevronright" : "chevrondown", 14)}</em></div>${closed ? "" : items.length ? items.map(rpCard).join("") : '<div class="rp-empty">Arraste uma resposta pra cá</div>'}</div>`
     }).join("") : `<p class="vc-muted">${state.replies.length ? "Nenhuma resposta encontrada." : "Você ainda não tem respostas rápidas. Clique em + Nova pra criar a primeira."}</p>`}`
 }
 
 function renderReplyForm() {
   const f = rp.form
   const isEdit = f.mode === "edit"
-  const cats = [...new Set(state.replies.map((r) => r.category).filter(Boolean))]
+  const cats = allCats()
   return `<form class="vc-card rp-form" data-form="rpform">
     <div class="vc-sec first">${isEdit ? "Editar" : "Nova"} ${f.type === "CONTACT" ? "cartão de contato" : "mensagem de texto"}</div>
     ${isEdit ? "" : `<div class="rp-seg wide"><button type="button" data-rp-act="type-TEXT" class="${f.type === "TEXT" ? "on" : ""}">Texto</button><button type="button" data-rp-act="type-CONTACT" class="${f.type === "CONTACT" ? "on" : ""}">Contato</button></div>
@@ -892,10 +1015,13 @@ async function onReplyAction(act, id, btn) {
     const i = document.querySelector("#vcrm-root [data-newcat]")
     const name = (i ? i.value : "").trim().toUpperCase().slice(0, 40)
     if (!name) return toast("Escreva o nome da categoria.")
-    if (!(prefs.extraCats || []).includes(name)) { prefs.extraCats = [...(prefs.extraCats || []), name]; savePrefs() }
+    const res = await api("POST", "/api/crm/quick-replies/categories", { name })
+    if (!res.ok) return toast((res.data && res.data.error) || "Não consegui criar a categoria.")
+    if (res.data && Array.isArray(res.data.categories)) state.categories = res.data.categories
     rp.newCat = false
     toast("Categoria criada. Arraste as respostas pra ela.")
-    return render()
+    render(); ensureBar()
+    return
   }
   if (act === "dupcat") {
     // Copia a categoria inteira (todas as mensagens) para uma categoria nova
@@ -909,10 +1035,25 @@ async function onReplyAction(act, id, btn) {
     await loadReplies(); ensureBar(); render()
     return toast(`Categoria ${res.data.category} criada com ${res.data.copied} mensage${res.data.copied === 1 ? "m" : "ns"}.`)
   }
+  if (act === "catup" || act === "catdown") {
+    const cat = btn && btn.dataset.rpCat
+    const names = allCats()
+    const i = names.indexOf(cat)
+    const j = act === "catup" ? i - 1 : i + 1
+    if (i < 0 || j < 0 || j >= names.length) return
+    ;[names[i], names[j]] = [names[j], names[i]]
+    return saveCatOrder(names)
+  }
   if (act === "delcat") {
     const cat = btn && btn.dataset.rpCat
-    prefs.extraCats = (prefs.extraCats || []).filter((x) => x !== cat); savePrefs()
-    return render()
+    if (!cat || cat === "Sem categoria") return
+    const n = state.replies.filter((r) => r.category === cat).length
+    const mode = n ? await askDeleteCategory(cat, n) : "mover"
+    if (!mode) return
+    const res = await api("DELETE", `/api/crm/quick-replies/categories?name=${encodeURIComponent(cat)}&mensagens=${mode}`)
+    if (!res.ok) return toast((res.data && res.data.error) || "Não consegui excluir a categoria.")
+    await loadReplies(); ensureBar(); render()
+    return toast(mode === "apagar" ? `Categoria ${cat} apagada, com ${n} mensage${n === 1 ? "m" : "ns"}.` : n ? `Categoria ${cat} apagada. ${n === 1 ? "A mensagem foi" : `As ${n} mensagens foram`} para Sem categoria.` : `Categoria ${cat} apagada.`, 5000)
   }
   if (act === "import-wa") {
     toast("Lendo as respostas rápidas do WhatsApp…")
@@ -1722,7 +1863,8 @@ function closeBarMenu() { const m = document.getElementById("vcrm-barmenu"); if 
 
 function openBarMenu(anchor) {
   closeBarMenu()
-  const cats = [...new Set(state.replies.map((r) => r.category || "Sem categoria"))].sort((a, b) => a.localeCompare(b, "pt-BR"))
+  const used = new Set(state.replies.map((r) => r.category || "Sem categoria"))
+  const cats = [...allCats().filter((k) => used.has(k)), ...(used.has("Sem categoria") ? ["Sem categoria"] : [])]
   const m = document.createElement("div")
   m.id = "vcrm-barmenu"
   m.innerHTML = `<b>Mostrar na barra</b>
@@ -2243,6 +2385,8 @@ async function loadShared() {
   ])
   if (lists.ok && Array.isArray(lists.data)) state.lists = lists.data
   if (replies.ok && Array.isArray(replies.data)) state.replies = replies.data
+  const cats = await api("GET", "/api/crm/quick-replies/categories")
+  if (cats.ok && cats.data && Array.isArray(cats.data.categories)) { state.categories = cats.data.categories; migrateLocalCats() }
   if (me.ok && me.data) state.myName = me.data.name || ""
 }
 

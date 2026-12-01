@@ -26,6 +26,7 @@ model User {
   reminders Reminder[]
   metaPixels MetaPixel[]
   quickReplies QuickReply[]
+  quickReplyCategories QuickReplyCategory[]
 
   @@map("users")
 }
@@ -150,6 +151,21 @@ model QuickReply {
 
 /// Conteúdo do arquivo de uma resposta rápida (guardado no banco).
 /// Tabela separada de propósito: a lista de respostas nunca lê esta tabela.
+/// Categoria das respostas rápidas: guarda a ordem escolhida (setas/arrastar) e as categorias ainda vazias.
+/// As respostas apontam pra ela pelo nome (QuickReply.category), sempre em maiúsculas.
+model QuickReplyCategory {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@map("quick_reply_categories")
+}
+
 model QuickReplyFile {
   quickReplyId String @id
   data         Bytes
