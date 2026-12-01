@@ -11,6 +11,7 @@ import { VARIABLES, renderVariables } from "@/lib/quick-reply-vars"
 import { FileDrop, MediaLine, SavedPreview, Toggle } from "@/components/quick-reply-media"
 import { PageHeader } from "@/components/page-header"
 import { TypeIcon } from "@/components/type-icon"
+import { EmojiButton } from "@/components/emoji-picker"
 import { btn, card, empty, errorText, field, ghost, helper, iconBtn, inner, label, modal, modalTitle, opt, overlay, req } from "@/lib/ui"
 
 const NO_CATEGORY = "SEM CATEGORIA"
@@ -482,6 +483,7 @@ export function EditorModal({
                 </label>
                 <textarea ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={kind === "TEXT" ? 5 : 3} maxLength={kind === "TEXT" ? 4096 : MAX_CAPTION} placeholder="Digite sua mensagem aqui…" style={{ ...field, resize: "vertical", fontFamily: "inherit" }} />
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  <EmojiButton onPick={insertToken} style={varChip} />
                   {VARIABLES.map((v) => (
                     <button key={v.token} type="button" onClick={() => insertToken(v.token)} style={varChip}>{v.label}</button>
                   ))}

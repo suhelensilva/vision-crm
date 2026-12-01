@@ -830,6 +830,7 @@ function renderReplies() {
       <div class="vc-sec">Botão Pix</div>
       <label class="rp-l" for="vcrm-pixintro">Mensagem antes do Pix <span>· opcional</span></label>
       <textarea id="vcrm-pixintro" name="pixIntroText" data-pixintro-text rows="3" maxlength="1000" placeholder="Ex.: Amiga, vou te mandar a minha chave Pix 👇">${esc(pixIntroText())}</textarea>
+      <button type="button" class="vc-ghost rp-emoji" data-emoji-btn data-emoji-pix title="Emojis do WhatsApp">😊 Emoji</button>
       <label class="rp-l" for="vcrm-pixkey">Sua chave Pix</label>
       <input id="vcrm-pixkey" name="pixKey" data-pixkey maxlength="140" placeholder="CPF, celular, e-mail ou chave aleatória" value="${esc(prefs.pixKey || "")}" />
       <p class="vc-hint">No botão Pix, a mensagem vai primeiro (com "digitando…") e, 2 segundos depois, a chave sozinha, pra cliente copiar fácil.</p>
@@ -2014,6 +2015,18 @@ async function onMsgButtonClick() {
 // ── Eventos do painel ────────────────────────────────────────────────────────
 
 async function onClick(e) {
+  // emoji na mensagem antes do Pix
+  const emo = e.target.closest("[data-emoji-pix]")
+  if (emo) {
+    return toggleEmojiPicker(emo, (em) => {
+      const ta = document.querySelector('#vcrm-root [name="pixIntroText"]')
+      if (!ta) return
+      ta.setRangeText(em, ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length, "end")
+      ta.focus()
+      prefs.pixIntroText = ta.value
+      savePrefs()
+    })
+  }
   // Respostas rápidas (cartões, botões ao passar o mouse, categorias, formulário)
   const rpEl = e.target.closest("[data-rp-act]")
   if (rpEl) return onReplyAction(rpEl.dataset.rpAct, rpEl.dataset.rpId, rpEl)

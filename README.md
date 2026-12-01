@@ -190,6 +190,14 @@ Página **Respostas rápidas** (`/dashboard/respostas`): mensagens prontas.
 - Regra única de nomes em `lib/names.ts` (tira a palavra "cliente" e ignora
   "Cliente WhatsApp"), usada por mensagens, cobranças e Meta.
 
+**Emojis:** botão **😊 Emoji** junto das variáveis, na janela de criar/editar
+resposta (extensão e site) e na mensagem antes do Pix. São os emojis oficiais
+que o WhatsApp aceita (até a versão 15.0), em categorias como no celular, com
+"Recentes". Os que o computador não consegue desenhar (Windows 10 não tem os mais
+novos) ficam fora do quadro; bandeiras aparecem como letras no Windows mas viram
+bandeira no WhatsApp. A lista é gerada por `server/scripts/gerar-emojis.mjs`
+(escreve `extension/emoji-data.js` e `server/src/lib/emoji.ts`).
+
 **Botão Pix** (na barra de respostas e na barrinha ao lado da conversa): manda a
 mensagem antes do Pix (opcional, com "digitando…" por 5 s) e, 2 s depois, a
 chave Pix **sozinha, como texto normal**, pra cliente segurar em cima e copiar.

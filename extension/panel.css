@@ -37,7 +37,7 @@
   font-family: var(--vcrm-font);
   color: var(--text);
 }
-#vcrm-root *, #vcrm-bar *, #vcrm-pop *, #vcrm-side *, #vcrm-wait *, #vcrm-hdr *, #vcrm-hpop *, #vcrm-barmenu *, #vcrm-msgbtn * { box-sizing: border-box; font-family: inherit; }
+#vcrm-root *, #vcrm-bar *, #vcrm-pop *, #vcrm-side *, #vcrm-wait *, #vcrm-hdr *, #vcrm-hpop *, #vcrm-barmenu *, #vcrm-msgbtn *, #vcrm-emoji * { box-sizing: border-box; font-family: inherit; }
 
 /* O WhatsApp encolhe pra caber ao lado da nossa coluna: nada dele fica escondido (botão de enviar, gravar áudio) */
 html.vcrm-on body { padding-right: var(--vcrm-pad, 44px) !important; background: #0b141a; }
@@ -465,3 +465,19 @@ html.vcrm-on #app { width: calc(100vw - var(--vcrm-pad, 44px)) !important; max-w
 #vcrm-ed .ed-it b { color: #fff; font-size: 13px; }
 #vcrm-ed .ed-it em { font-style: normal; font-size: 11px; color: #ffd24a; margin-left: 6px; }
 #vcrm-ed .ed-it small { display: block; margin-top: 2px; font-size: 12px; color: var(--vcrm-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ═══ Quadro de emojis (os mesmos do WhatsApp) ═══ */
+#vcrm-emoji { position: fixed; z-index: 2147483300; width: 352px; display: flex; flex-direction: column; overflow: hidden; background: var(--vcrm-bar); color: var(--vcrm-text); border: 1px solid var(--vcrm-line); border-radius: 14px; box-shadow: var(--vcrm-shadow); font-family: var(--vcrm-font); }
+#vcrm-emoji .ve-tabs { display: flex; padding: 4px 6px 0; border-bottom: 1px solid var(--vcrm-soft); }
+#vcrm-emoji .ve-tabs button { flex: 1; height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; cursor: pointer; font-size: 17px; line-height: 1; filter: grayscale(1); opacity: 0.65; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+#vcrm-emoji .ve-tabs button:hover { filter: none; opacity: 1; }
+#vcrm-emoji .ve-tabs button.on { filter: none; opacity: 1; border-bottom-color: var(--vcrm-btn); }
+#vcrm-emoji .ve-scroll { height: 290px; overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: rgba(154, 155, 155, 0.35) transparent; }
+#vcrm-emoji .ve-sec b { display: block; padding: 10px 4px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--vcrm-ic); }
+#vcrm-emoji .ve-sec small { display: block; margin: 0 4px 4px; font-size: 11px; color: var(--vcrm-faint); }
+#vcrm-emoji .ve-grid { display: grid; grid-template-columns: repeat(9, 1fr); }
+#vcrm-emoji .ve-grid button { height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-size: 22px; line-height: 1; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+#vcrm-emoji .ve-grid button:hover { background: var(--vcrm-hover); }
+#vcrm-emoji .ve-foot { padding: 7px 12px; font-size: 11px; color: var(--vcrm-ic); border-top: 1px solid var(--vcrm-soft); }
+#vcrm-emoji kbd { padding: 0 5px; font-family: inherit; font-size: 10px; border: 1px solid var(--vcrm-line); border-radius: 4px; }
+.rp-emoji { align-self: flex-start; }

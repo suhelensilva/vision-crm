@@ -96,7 +96,7 @@ function openReplyEditor(opts) {
   for (const ev of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) root.addEventListener(ev, (e) => e.stopPropagation())
   root.addEventListener("mousedown", (e) => { if (e.target === root) close() })
 
-  const close = () => { root.remove(); document.removeEventListener("keydown", onKey, true) }
+  const close = () => { closeEmojiPicker(); root.remove(); document.removeEventListener("keydown", onKey, true) }
   const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close() } }
   document.addEventListener("keydown", onKey, true)
 
@@ -143,7 +143,7 @@ function openReplyEditor(opts) {
         ${hasText ? `
           <label>${S.kind === "TEXT" ? 'Mensagem <i class="req">*</i>' : "Legenda <i>(opcional)</i>"}</label>
           <textarea data-f="text" rows="${S.kind === "TEXT" ? 5 : 3}" maxlength="${S.kind === "TEXT" ? 4096 : 1024}" placeholder="Digite sua mensagem aqui…">${esc(S.text)}</textarea>
-          <div class="ed-vars">${ED_VARS.map(([t, l]) => `<button type="button" data-var="${t}">${l}</button>`).join("")}</div>
+          <div class="ed-vars"><button type="button" class="ed-emoji" data-emoji-btn title="Emojis do WhatsApp">😊 Emoji</button>${ED_VARS.map(([t, l]) => `<button type="button" data-var="${t}">${l}</button>`).join("")}</div>
           <p class="ed-help">Clique pra inserir. O cliente recebe tudo preenchido.</p>
           ${S.text.trim() ? `<div class="ed-prev"><small>Como a cliente recebe (exemplo com Maria da Silva):</small><div>${esc(edSample(S.text))}</div></div>` : ""}
         ` : ""}
@@ -229,17 +229,19 @@ function openReplyEditor(opts) {
     const t = e.target.closest("button, .ed-drop")
     if (!t) return
     if (t.dataset.kind) { read(); S.kind = t.dataset.kind; return draw() }
-    if (t.dataset.var) {
+    // põe um texto (variável ou emoji) onde está o cursor da mensagem
+    const insert = (txt) => {
       read()
       const ta = root.querySelector('[data-f="text"]')
       const s = ta ? ta.selectionStart ?? S.text.length : S.text.length
       const en = ta ? ta.selectionEnd ?? S.text.length : S.text.length
-      S.text = S.text.slice(0, s) + t.dataset.var + S.text.slice(en)
+      S.text = S.text.slice(0, s) + txt + S.text.slice(en)
       draw()
       const n = root.querySelector('[data-f="text"]')
-      if (n) { n.focus(); const p = s + t.dataset.var.length; n.setSelectionRange(p, p) }
-      return
+      if (n) { n.focus(); const p = s + txt.length; n.setSelectionRange(p, p) }
     }
+    if (t.dataset.var) return insert(t.dataset.var)
+    if (t.hasAttribute("data-emoji-btn")) return toggleEmojiPicker(t, insert)
     const act = t.dataset.act
     if (act === "close") return close()
     if (act === "type") { read(); S.kind = null; S.file = null; return draw() }
