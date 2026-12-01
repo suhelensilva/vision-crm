@@ -74,6 +74,7 @@ const ICONS = {
   filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
   chevronright: '<path d="m9 18 6-6-6-6"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  penline: '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
   arrowup: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   arrowdown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
@@ -957,7 +958,8 @@ function rpCard(r, i = 0, arr = [r]) {
     `<button data-rp-act="up" data-rp-id="${esc(r.id)}" title="Subir" ${i === 0 ? "disabled" : ""}>${icon("arrowup", 14)}</button>` +
     `<button data-rp-act="down" data-rp-id="${esc(r.id)}" title="Descer" ${i === arr.length - 1 ? "disabled" : ""}>${icon("arrowdown", 14)}</button>`
   const acts = `<span class="rp-actions">${arrows}
-      <button data-rp-act="send" data-rp-id="${esc(r.id)}" title="Enviar">${icon("send", 14)}</button>
+      <button data-rp-act="send" data-rp-id="${esc(r.id)}" title="Enviar do jeito que está">${icon("send", 14)}</button>${canEditBeforeSend(r) ? `
+      <button data-rp-act="sendedit" data-rp-id="${esc(r.id)}" title="Editar antes de enviar (só desta vez)">${icon("penline", 14)}</button>` : ""}
       <button data-rp-act="dup" data-rp-id="${esc(r.id)}" title="Duplicar">${icon("copy", 14)}</button>
       <button data-rp-act="edit" data-rp-id="${esc(r.id)}" title="Editar">${icon("pencil", 14)}</button>
       <button data-rp-act="del" data-rp-id="${esc(r.id)}" title="Excluir">${icon("trash", 14)}</button></span>`
@@ -1132,6 +1134,7 @@ async function onReplyAction(act, id, btn) {
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
     return saveReplyOrder(cat, ids)
   }
+  if (act === "sendedit") { state.open = false; render(); return useReply(r, { edit: true }) } // fecha o painel pra você editar no campo
   if (act === "send") { state.open = false; render(); return useReply(r) } // fecha o painel pra você ver o que o WhatsApp está fazendo
   if (act === "fav") {
     r.favorite = !r.favorite
@@ -1229,11 +1232,21 @@ function enqueueSend(key, job) {
   return next
 }
 
-async function useReply(r) {
+/** Dá pra editar antes de enviar? (áudio não tem o que editar) */
+function canEditBeforeSend(r) { return r.type !== "AUDIO" && r.type !== "SEQUENCE" }
+
+async function useReply(r, opts = {}) {
+  const edit = !!opts.edit // "editar antes de enviar": vai pro campo (ou pra prévia da foto) e quem envia é você
   if (r.type === "TEXT" || r.type === "CONTACT") {
     const text = r.type === "TEXT" ? renderVariables(r.text || "") : `${r.contactName || ""}: ${r.contactPhone || ""}`.trim()
     const target = state.chatKey
     const who = state.name || "a cliente"
+    if (edit) {
+      if (!insertIntoComposer(text)) return
+      api("POST", `/api/crm/quick-replies/${r.id}/use`)
+      toast("A mensagem está no campo: mude o que quiser e aperte Enter pra enviar.", 4500)
+      return
+    }
     // Envio direto de texto: roda em segundo plano, pra cliente certa. Você já pode abrir outra conversa.
     if (prefs.sendDirect && r.type === "TEXT" && target) {
       api("POST", `/api/crm/quick-replies/${r.id}/use`)
@@ -1258,7 +1271,7 @@ async function useReply(r) {
     }
     return
   }
-  if (["IMAGE", "VIDEO", "DOCUMENT", "AUDIO"].includes(r.type)) return attachFile(r)
+  if (["IMAGE", "VIDEO", "DOCUMENT", "AUDIO"].includes(r.type)) return attachFile(r, { edit })
   toast("Este tipo de resposta ainda não funciona pela extensão.")
 }
 
@@ -1278,7 +1291,8 @@ function fileApi(path) {
  * de mensagem. O WhatsApp abre a tela de pré-visualização; a legenda é escrita nela e QUEM
  * ENVIA É VOCÊ (Enter). Áudio entra como arquivo de áudio, ainda não como "gravado na hora".
  */
-async function attachFile(r) {
+async function attachFile(r, opts = {}) {
+  const edit = !!opts.edit // abre a prévia do WhatsApp (dá pra editar a foto e a legenda) e não envia sozinho
   const who = state.name || "a cliente"
   const target = state.chatKey // a conversa de quando você clicou (se trocar de conversa, o áudio vai pra ela mesmo)
   const box = getComposer()
@@ -1295,7 +1309,7 @@ async function attachFile(r) {
   } catch { toast("O arquivo veio com defeito."); return }
 
   // Áudio "como gravado na hora": manda como mensagem de voz, direto pelo WhatsApp
-  if (r.type === "AUDIO" && r.asVoiceNote) {
+  if (r.type === "AUDIO" && r.asVoiceNote && !edit) {
     // a cliente vê "gravando áudio…" pelo tempo do áudio (no máximo 30 segundos)
     const secs = await audioSeconds(file)
     toast(`Enviando áudio para ${who}…`)
@@ -1324,7 +1338,7 @@ async function attachFile(r) {
   api("POST", `/api/crm/quick-replies/${r.id}/use`)
   // legenda: o WhatsApp abre a pré-visualização com o foco na legenda
   const caption = r.type === "AUDIO" || !r.text ? "" : renderVariables(r.text)
-  if (prefs.sendDirect) {
+  if (prefs.sendDirect && !edit) {
     // espera a pré-visualização abrir, escreve a legenda e envia (igual ao Hotzapp)
     await new Promise((res) => setTimeout(res, 1200))
     if (caption) { try { document.execCommand("insertText", false, caption) } catch {} await new Promise((res) => setTimeout(res, 300)) }
@@ -1333,7 +1347,9 @@ async function attachFile(r) {
     return
   }
   if (caption) setTimeout(() => { try { document.execCommand("insertText", false, caption) } catch {} }, 1200)
-  toast(r.type === "AUDIO" ? "Áudio colocado. Confira e envie." : "Arquivo colocado. Confira a legenda e envie.")
+  toast(edit
+    ? (r.type === "DOCUMENT" ? "O documento está na prévia: mude a legenda se quiser e envie." : "A prévia está aberta: edite a foto ou a legenda e envie quando quiser.")
+    : r.type === "AUDIO" ? "Áudio colocado. Confira e envie." : "Arquivo colocado. Confira a legenda e envie.", 5000)
 }
 
 // ── Barrinha lateral ao lado da conversa (atalhos pras abas) ──────────────────
@@ -1848,7 +1864,9 @@ function ensureBar() {
   const chips = list.map((r) => {
     const hue = catHue(r.category || "Sem categoria")
     const tint = prefs.chipStyle === "color" ? ` style="--h:${hue}"` : ""
-    return `<button class="vb-chip t-${r.type}${prefs.chipStyle === "color" ? " tinted" : ""}" data-bar-reply="${esc(r.id)}" title="${esc(replyPreview(r))}"${tint}><i class="vb-ic">${icon(r.favorite ? "star" : BAR_ICON[r.type] || "text", 13)}</i><span>${esc(r.name)}</span></button>`
+    // o lápis: põe a mensagem no campo (ou abre a prévia da foto/vídeo) pra você mudar antes de enviar
+    const pen = canEditBeforeSend(r) ? `<i class="vb-edit" data-bar-edit="${esc(r.id)}" title="Editar antes de enviar">${icon("penline", 12)}</i>` : ""
+    return `<button class="vb-chip t-${r.type}${prefs.chipStyle === "color" ? " tinted" : ""}${pen ? " has-edit" : ""}" data-bar-reply="${esc(r.id)}" title="Enviar: ${esc(replyPreview(r))}"${tint}><i class="vb-ic">${icon(r.favorite ? "star" : BAR_ICON[r.type] || "text", 13)}</i><span>${esc(r.name)}</span>${pen}</button>`
   }).join("")
   const html =
     `<button class="vb-filter${prefs.barCat ? " on" : ""}" data-bar="filter" title="Filtrar por categoria">${icon("filter", 15)}</button>` +
@@ -1946,6 +1964,12 @@ function openBarMenu(anchor) {
 }
 
 function onBarClick(e) {
+  const edit = e.target.closest("[data-bar-edit]")
+  if (edit) {
+    const r = state.replies.find((x) => x.id === edit.getAttribute("data-bar-edit"))
+    if (r) useReply(r, { edit: true })
+    return
+  }
   const reply = e.target.closest("[data-bar-reply]")
   if (reply) {
     const r = state.replies.find((x) => x.id === reply.getAttribute("data-bar-reply"))
@@ -2028,7 +2052,7 @@ function onComposerInput(e) {
   if (!list.length) return
   const pop = document.createElement("div")
   pop.id = POP_ID
-  pop.innerHTML = list.map((r) => `<button data-pop="${esc(r.id)}"><code>;${esc(r.shortcut)}</code> <b>${esc(r.name)}</b><span>${esc(replyPreview(r))}</span></button>`).join("")
+  pop.innerHTML = list.map((r) => `<button data-pop="${esc(r.id)}"><code>;${esc(r.shortcut)}</code> <b>${esc(r.name)}</b>${canEditBeforeSend(r) ? `<i class="vp-edit" data-pop-edit="1" title="Editar antes de enviar">${icon("penline", 13)}</i>` : ""}<span>${esc(replyPreview(r))}</span></button>`).join("")
   pop.addEventListener("mousedown", (ev) => ev.preventDefault())
   pop.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-pop]")
@@ -2037,7 +2061,7 @@ function onComposerInput(e) {
     closePop()
     if (!r) return
     for (let i = 0; i < q.length + 1; i++) document.execCommand("delete") // apaga ";atalho"
-    useReply(r)
+    useReply(r, { edit: !!ev.target.closest("[data-pop-edit]") })
   })
   const footer = composerFooter()
   if (footer) footer.insertBefore(pop, footer.firstChild)

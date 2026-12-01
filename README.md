@@ -201,6 +201,13 @@ aplicada no banco), então valem igual na extensão e no site. API:
 `?name=X&mensagens=mover|apagar`). Categorias nunca arrumadas vão pro fim, em
 ordem alfabética.
 
+**Editar antes de enviar:** cada resposta da barra tem dois botões: clicar no
+nome envia do jeito que está; o lápis (✎) põe a mensagem no campo (com as
+variáveis já preenchidas) pra ela mudar e enviar com Enter. Em foto, vídeo e
+documento, o lápis abre a prévia do WhatsApp (dá pra editar a imagem e a
+legenda) e não envia sozinho. Áudio não tem lápis. O mesmo botão está nos
+cartões do painel e na lista do `;`.
+
 **Ordem das mensagens:** passando o mouse numa mensagem aparecem as setas
 (↑ ↓) pra subir ou descer dentro da categoria (as setas somem durante uma busca).
 Na extensão também dá pra arrastar a mensagem pra cima/baixo de outra, até em

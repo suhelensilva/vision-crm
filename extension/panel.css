@@ -504,3 +504,12 @@ html.vcrm-on #app { width: calc(100vw - var(--vcrm-pad, 44px)) !important; max-w
 #vcrm-ed .ed-choice button small { font-size: 12px; color: var(--vcrm-ic); }
 #vcrm-ed .ed-choice button.danger { border-color: rgba(255, 122, 89, 0.4); }
 #vcrm-ed .ed-choice button.danger b { color: #ffb39c; }
+
+/* Barra de respostas: o lápis (editar antes de enviar) dentro de cada resposta */
+#vcrm-bar .vb-chip.has-edit { padding-right: 3px; }
+#vcrm-bar .vb-edit { width: 22px; height: 22px; flex: none; margin-left: 2px; display: grid; place-items: center; border-radius: 50%; font-style: normal; color: var(--vcrm-ic); border-left: 1px solid rgba(154, 155, 155, 0.25); border-radius: 0 50% 50% 0; }
+#vcrm-bar .vb-edit:hover { background: rgba(255, 255, 255, 0.16); color: #fff; border-radius: 50%; border-left-color: transparent; }
+#vcrm-bar .vb-edit svg { color: inherit; }
+#vcrm-bar button:hover .vb-edit svg { color: inherit; }
+#vcrm-pop .vp-edit { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-style: normal; color: var(--vcrm-ic); }
+#vcrm-pop .vp-edit:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
