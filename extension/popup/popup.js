@@ -49,4 +49,21 @@ $("out").addEventListener("click", async () => {
   await check()
 })
 
+// Chave da Groq (transcrição de áudio): mostra só o final, nunca a chave inteira
+async function showGroq() {
+  const { groqKey } = await chrome.storage.local.get("groqKey")
+  $("groqMsg").innerHTML = groqKey
+    ? `<span class="ok">Chave salva (termina em ${groqKey.slice(-4).replace(/[<>&]/g, "")}).</span> Para trocar, cole outra.`
+    : "Sem chave ainda: o botão Transcrever aparece embaixo dos áudios das clientes."
+}
+
+$("saveGroq").addEventListener("click", async () => {
+  const key = $("groqKey").value.trim()
+  if (key.length < 20) { $("groqMsg").textContent = "Cole a chave inteira (começa com gsk_)."; return }
+  await chrome.storage.local.set({ groqKey: key })
+  $("groqKey").value = ""
+  await showGroq()
+})
+
 check()
+showGroq()

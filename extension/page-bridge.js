@@ -643,6 +643,17 @@
     }
   }
 
+  // Tipo de várias mensagens de uma vez (a transcrição usa pra achar os áudios: "ptt" = voz, "audio" = arquivo de áudio)
+  function msgTypes(arg) {
+    const ids = Array.isArray(arg.ids) ? arg.ids.slice(0, 80) : []
+    const types = {}
+    for (const id of ids) {
+      const m = msgById(String(id))
+      types[id] = m ? String(m.type || m.__x_type || "") : ""
+    }
+    return { ok: true, types }
+  }
+
   async function odToBlob(od) {
     if (!od) return null
     if (od instanceof Blob) return od
@@ -997,6 +1008,7 @@
     if (kind === "sendpixkey") { sendPixKey(arg || {}).then(reply); return }
     if (kind === "sendpix") { sendPix(arg || {}).then(reply); return }
     if (kind === "msginfo") { reply(msgInfo(arg || {})); return }
+    if (kind === "msgtypes") { reply(msgTypes(arg || {})); return }
     if (kind === "msgmedia") { msgMedia(arg || {}).then(reply); return }
     if (kind === "sendtext") { sendText(arg || {}).then(reply); return }
     if (kind === "chatstate") { chatState(arg || {}).then(reply); return }

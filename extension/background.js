@@ -87,7 +87,39 @@ async function uploadFetch(msg) {
   }
 }
 
+// Transcrição de áudio pela Groq (cota grátis de ~2.000 por dia). A chave fica só neste computador
+// (chrome.storage.local "groqKey"); o áudio vai direto daqui pra Groq, sem passar pelo sistema.
+const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+
+async function transcribeAudio(msg) {
+  const { groqKey } = await chrome.storage.local.get("groqKey")
+  if (!groqKey) return { ok: false, status: 0, error: "no_key" }
+  try {
+    const bin = atob(msg.base64 || "")
+    const buf = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i)
+    const mime = String(msg.mime || "audio/ogg").split(";")[0].trim() || "audio/ogg"
+    const ext = /mpeg|mp3/.test(mime) ? "mp3" : /mp4|m4a|aac/.test(mime) ? "m4a" : /wav/.test(mime) ? "wav" : /webm/.test(mime) ? "webm" : "ogg"
+    const form = new FormData()
+    form.set("file", new Blob([buf], { type: mime }), "audio." + ext)
+    form.set("model", "whisper-large-v3-turbo")
+    form.set("language", "pt")
+    form.set("temperature", "0")
+    form.set("response_format", "json")
+    const res = await fetch(GROQ_URL, { method: "POST", headers: { Authorization: "Bearer " + groqKey }, body: form })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) return { ok: false, status: res.status, error: (data && data.error && data.error.message) || "" }
+    return { ok: true, text: String((data && data.text) || "").trim() }
+  } catch (e) {
+    return { ok: false, status: 0, error: String(e) }
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg && msg.type === "transcribe") {
+    transcribeAudio(msg).then(sendResponse)
+    return true
+  }
   if (msg && msg.type === "api") {
     apiFetch(msg.method, msg.path, msg.body).then(sendResponse)
     return true // resposta assíncrona

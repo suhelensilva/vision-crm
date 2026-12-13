@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vision CRM — WhatsApp",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "CRM sobre o WhatsApp Web: dados da cliente, notas, cobranças, listas e respostas rápidas.",
   "permissions": [
     "storage"
@@ -9,7 +9,8 @@
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "http://localhost:3001/*",
-    "https://*.vercel.app/*"
+    "https://*.vercel.app/*",
+    "https://api.groq.com/*"
   ],
   "action": {
     "default_title": "Vision CRM",
@@ -37,10 +38,12 @@
         "emoji-data.js",
         "emoji.js",
         "editor.js",
-        "content.js"
+        "content.js",
+        "transcribe.js"
       ],
       "css": [
-        "panel.css"
+        "panel.css",
+        "transcribe.css"
       ],
       "run_at": "document_idle"
     }

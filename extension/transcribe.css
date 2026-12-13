@@ -1,0 +1,96 @@
+/* Transcrição de áudio (transcribe.js): fica embaixo do balão do áudio da cliente.
+   Cores do Vision (rosa #ff02a6, cinzas), sem brilho; passar o mouse só muda a opacidade.
+   O texto usa a cor do próprio WhatsApp (claro ou escuro). */
+
+.vcrm-tr {
+  display: flex;
+  margin: 2px 0 8px;
+  max-width: min(520px, 75%);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: inherit;
+}
+
+.vcrm-tr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid rgba(154, 155, 155, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.vcrm-tr-btn:hover { opacity: 1; }
+.vcrm-tr-btn[disabled] { cursor: default; opacity: 0.6; }
+.vcrm-tr-btn svg { color: #ff02a6; flex-shrink: 0; }
+
+.vcrm-tr-text {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 7px 11px;
+  border-left: 3px solid #ff02a6;
+  border-radius: 8px;
+  background: rgba(154, 155, 155, 0.14);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  cursor: text;
+}
+.vcrm-tr-text svg { color: #ff02a6; flex-shrink: 0; margin-top: 2px; }
+.vcrm-tr-text i { opacity: 0.7; }
+
+.vcrm-tr-err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #e5636f;
+  font-size: 12px;
+}
+.vcrm-tr-err .vcrm-tr-btn { color: inherit; }
+
+.vcrm-tr-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid rgba(154, 155, 155, 0.45);
+  border-radius: 10px;
+  background: rgba(154, 155, 155, 0.1);
+  font-size: 12px;
+}
+.vcrm-tr-keyrow { display: flex; gap: 6px; }
+.vcrm-tr-key input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(154, 155, 155, 0.45);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-family: Consolas, monospace;
+  outline: none;
+}
+.vcrm-tr-key input:focus { border-color: #ff02a6; }
+.vcrm-tr-go {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #ff02a6;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vcrm-tr-go:hover { opacity: 0.9; }
+.vcrm-tr-key a { color: #ff02a6; text-decoration: underline; align-self: flex-start; }
