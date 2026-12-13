@@ -122,6 +122,7 @@
         `<div class="vcrm-tr-keyrow"><input type="password" placeholder="gsk_..." autocomplete="off" spellcheck="false" />` +
         `<button class="vcrm-tr-go" data-tr="savekey">Salvar e transcrever</button></div>` +
         `<a href="${KEY_URL}" target="_blank" rel="noopener noreferrer">Pegar a chave na Groq</a>` +
+        `<small>Se colar no lugar errado: clique no ícone da extensão (lá em cima no Chrome) e cole no campo "Chave da Groq".</small>` +
         `</div>`
     } else if (errors.has(id)) {
       box.innerHTML = `<div class="vcrm-tr-err"><span>${esc(errors.get(id))}</span><button class="vcrm-tr-btn" data-tr="go">${ICON}<span>Tentar de novo</span></button></div>`
@@ -191,6 +192,11 @@
   for (const ev of ["mousedown", "mouseup", "pointerdown", "pointerup", "dblclick", "contextmenu", "keyup", "keypress"]) {
     document.addEventListener(ev, (e) => { if (inBox(e)) e.stopPropagation() }, true)
   }
+  // colar (Ctrl+V) no campo da chave: o WhatsApp não pode puxar pro campo de mensagem
+  for (const ev of ["paste", "focusin", "focusout", "beforeinput", "input"]) {
+    window.addEventListener(ev, (e) => { if (inBox(e)) e.stopImmediatePropagation() }, true)
+  }
+  window.addEventListener("keydown", (e) => { if (inBox(e) && e.ctrlKey) e.stopImmediatePropagation() }, true)
   // Enter no campo da chave salva (tratado aqui porque a tecla não chega até o campo)
   document.addEventListener("keydown", (e) => {
     const box = inBox(e)
