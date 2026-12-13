@@ -11,7 +11,8 @@
   const KEY_URL = "https://console.groq.com/keys"
   const ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>'
 
-  const types = new Map()    // data-id → tipo da mensagem
+  const types = new Map()    // data-id → { type, mine } (mine = mensagem sua)
+  const tries = new Map()    // data-id → quantas vezes a ponte não achou a mensagem
   const asking = new Set()   // ids perguntados à ponte agora
   const busy = new Set()     // ids transcrevendo agora
   const errors = new Map()   // id → mensagem de erro
@@ -59,16 +60,19 @@
     // só a mensagem de fora (a citação dentro de uma mensagem não conta)
     return [...main.querySelectorAll("[data-id]")].filter((el) => !el.parentElement || !el.parentElement.closest("[data-id]"))
   }
-  const isIncoming = (id) => /^false_/.test(id)
-
+  // quem mandou vem da própria mensagem (a ponte); o começo do data-id ("false_") nem sempre existe mais
   async function classify(list) {
-    const ids = list.map((r) => r.getAttribute("data-id")).filter((id) => id && isIncoming(id) && !types.has(id) && !asking.has(id))
+    const ids = list.map((r) => r.getAttribute("data-id")).filter((id) => id && !types.has(id) && !asking.has(id))
     if (!ids.length) return
     const batch = ids.slice(0, 80)
     batch.forEach((id) => asking.add(id))
     const r = await bridge("msgtypes", { ids: batch }, 4000)
     batch.forEach((id) => asking.delete(id))
-    if (r && r.ok && r.types) for (const id of batch) types.set(id, String(r.types[id] || ""))
+    if (!r || !r.ok || !r.types) return
+    for (const id of batch) {
+      if (id in r.types) types.set(id, { type: String(r.types[id] || ""), mine: r.fromMe ? !!r.fromMe[id] : /^true_/.test(id) })
+      else { const n = (tries.get(id) || 0) + 1; tries.set(id, n); if (n >= 5) types.set(id, { type: "", mine: true }) }
+    }
   }
 
   /** O balão da mensagem: o maior pedaço da linha que ainda é mais estreito que a linha. */
@@ -127,7 +131,8 @@
     classify(list).then(() => {
       for (const row of rows()) {
         const id = row.getAttribute("data-id") || ""
-        if (isIncoming(id) && VOICE.has(types.get(id) || "")) render(row)
+        const info = types.get(id)
+        if (info && !info.mine && VOICE.has(info.type)) render(row)
       }
     })
   }

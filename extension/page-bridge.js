@@ -647,11 +647,15 @@
   function msgTypes(arg) {
     const ids = Array.isArray(arg.ids) ? arg.ids.slice(0, 80) : []
     const types = {}
+    const fromMe = {}
     for (const id of ids) {
       const m = msgById(String(id))
-      types[id] = m ? String(m.type || m.__x_type || "") : ""
+      if (!m) continue // ainda não carregou: pergunta de novo depois
+      types[id] = String(m.type || m.__x_type || "")
+      const mid = m.id || m.__x_id
+      fromMe[id] = !!(mid && mid.fromMe)
     }
-    return { ok: true, types }
+    return { ok: true, types, fromMe }
   }
 
   async function odToBlob(od) {
