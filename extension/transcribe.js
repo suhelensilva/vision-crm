@@ -75,17 +75,16 @@
     }
   }
 
-  /** O balão da mensagem: o maior pedaço da linha que ainda é mais estreito que a linha. */
+  /** O balão da mensagem: o primeiro pedaço da linha com fundo de verdade (a cor do balão). */
   function bubbleOf(row) {
-    const rr = row.getBoundingClientRect()
-    let el = row.querySelector('[role="slider"], audio, canvas, [data-icon*="audio"], [data-icon*="ptt"], button, span') || row.firstElementChild
-    let best = null
-    while (el && el !== row) {
+    for (const el of row.querySelectorAll("div")) {
+      if (el.closest(`.${BOX}`)) continue
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(getComputedStyle(el).backgroundColor)
+      if (!m || (m[4] !== undefined && Number(m[4]) < 0.9)) continue
       const r = el.getBoundingClientRect()
-      if (r.width > 0 && r.width < rr.width - 24) best = el
-      el = el.parentElement
+      if (r.width > 120 && r.height > 30) return el
     }
-    return best
+    return null
   }
 
   function render(row) {
@@ -97,11 +96,17 @@
       box.dataset.id = id
       row.appendChild(box)
     }
-    // alinha com o balão da cliente (lado esquerdo)
-    const b = bubbleOf(row)
-    if (b) box.style.marginLeft = Math.max(0, Math.round(b.getBoundingClientRect().left - row.getBoundingClientRect().left)) + "px"
-
     const s = saved[id]
+    // fica embaixo do balão: o botão no meio dele, o texto da mesma largura
+    const b = bubbleOf(row)
+    if (b) {
+      const br = b.getBoundingClientRect()
+      const base = box.getBoundingClientRect().left - (parseFloat(box.style.marginLeft) || 0) // onde a caixa começa sem a margem
+      box.style.marginLeft = Math.max(0, Math.round(br.left - base)) + "px"
+      box.style.width = Math.round(s ? Math.max(br.width, 300) : br.width) + "px"
+      box.style.justifyContent = s || keyForm.has(id) ? "flex-start" : "center"
+    }
+
     const sig = s ? "t" + s.t.length + s.at : busy.has(id) ? "busy" : keyForm.has(id) ? "key" + keyForm.get(id) : errors.has(id) ? "err" + errors.get(id) : "btn"
     if (box.dataset.sig === sig) return
     box.dataset.sig = sig
