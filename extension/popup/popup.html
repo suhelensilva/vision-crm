@@ -61,11 +61,18 @@
 
   <!-- Transcrição de áudio (Groq, grátis): a chave fica só neste computador -->
   <div class="tr">
-    <label for="groqKey">Chave da Groq (transcrever áudios)</label>
-    <input id="groqKey" type="password" placeholder="gsk_..." autocomplete="off" />
-    <button id="saveGroq" class="ghost">Salvar chave</button>
-    <div class="sub" id="groqMsg" style="margin-top:8px"></div>
-    <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Pegar a chave grátis na Groq</a>
+    <!-- com a chave salva: só o aviso e o botão de trocar -->
+    <div id="groqOk" class="hide">
+      <div class="status"><i></i><span>Transcrição de áudio: chave salva</span></div>
+      <button id="changeGroq" class="ghost">Trocar a chave</button>
+    </div>
+    <div id="groqForm" class="hide">
+      <label for="groqKey">Chave da Groq (transcrever áudios)</label>
+      <input id="groqKey" type="password" placeholder="gsk_..." autocomplete="off" />
+      <button id="saveGroq" class="ghost">Salvar chave</button>
+      <div class="sub" id="groqMsg" style="margin-top:8px"></div>
+      <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Pegar a chave grátis na Groq</a>
+    </div>
   </div>
 
   <script src="../config.js"></script>
